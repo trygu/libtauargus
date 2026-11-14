@@ -480,8 +480,10 @@ bool TauArgus::DoRecode(long VarIndex, const char* RecodeString, long nMissing, 
     m_var[v].Recode.nCode = m_var[v].Recode.sCode.size();
 
 
-    // do the same for MISSINGS, more complicated
-    {
+    // do the same for MISSINGS, more complicated. Only when the source
+    // variable declares missing codes: with 0 missings there is no
+    // missing slot at index nCode - nMissing, and DestCode spans nCode.
+    if (m_var[v].nMissing > 0) {
         RECODE *c = &(m_var[v].Recode); // for easier reference
 
         i = m_var[v].nCode - m_var[v].nMissing;     // first missing
@@ -4344,8 +4346,8 @@ int TauArgus::SetCode2Recode(int VarIndex, char *DestCode, char *SrcCode1, char 
 	// c1 and c2 now are correct, I assume
 	ASSERT(c1 >= 0 && c1 < (int) v->sCode.size() && c2 >= c1 && c2 < (int) v->sCode.size());
 
-	// search destcode in list
-	ASSERT(v->nMissing > 0 && v->nMissing < 3);
+	// search destcode in list (0 missings is fine: no missing codes in the list)
+	ASSERT(v->nMissing < 3);
 
 	AddSpacesBefore(DestCode, v->Recode.CodeWidth);
 	DestIndex = BinSearchStringArray(v->Recode.sCode, DestCode, v->Recode.nMissing, DestMissing);
