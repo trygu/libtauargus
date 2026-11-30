@@ -262,3 +262,65 @@ bool CHitas::WriteCellDim(FILE *fd, CTable &tab, CVariable *var,
 	}
 	return true;
 }
+
+// Legacy contract for single-dimension tables: HiTaS cannot handle a
+// table with one dimension, so the driver gave the table an artificial
+// second dimension before running AHiTaS (verdubbelHitasTxt,
+// legacy OptiSuppress.java). The table file is rewritten with every row
+// written three times: the new dimension's total (position 0) and its
+// code "0" (position 1) carry the original data, code "1" (position 2)
+// carries a zero row. A codelist for the artificial dimension is added
+// and the file list names two dimensions. The secondary read-back maps
+// the first coordinate of each pair back to the original cell, so the
+// artificial codes never leak into the result.
+bool CHitas::DoubleOneDimTable(const char* NameFilesFile)
+{
+	std::string tabfile = TempPath + NameTabFile;
+	std::string kldfile = tabfile + ".kld";
+	std::string v2file = TempPath + "hitasv2.txt";
+
+	remove(kldfile.c_str());
+	if (rename(tabfile.c_str(), kldfile.c_str()) != 0) return false;
+
+	FILE *in = fopen(kldfile.c_str(), "r");
+	if (in == 0) return false;
+	FILE *out = fopen(tabfile.c_str(), "w");
+	if (out == 0) {
+		fclose(in);
+		return false;
+	}
+
+	char line[8192];
+	while (fgets(line, sizeof(line), in)) {
+		size_t len = strlen(line);
+		while (len > 0 && (line[len-1] == '\n' || line[len-1] == '\r'))
+			line[--len] = 0;
+		if (len < 6) continue;
+		// The first "%5ld " field of the row stays the original
+		// dimension's coordinate; the artificial dimension's coordinate
+		// is inserted after it. The rest of the row (response, status,
+		// protection levels, frequency, cost) is kept verbatim.
+		fprintf(out, "%.6s    0 %s\n", line, line + 6);
+		fprintf(out, "%.6s    1 %s\n", line, line + 6);
+		fprintf(out, "%.6s    2 0.0 z 0 0\n", line);
+	}
+	fclose(in);
+	fclose(out);
+	remove(kldfile.c_str());
+
+	FILE *v2 = fopen(v2file.c_str(), "w");
+	if (v2 == 0) return false;
+	fprintf(v2, "Var_2\n.0\n.1\n");
+	fclose(v2);
+
+	FILE *nfs = fopen(NameFilesFile, "w");
+	if (nfs == 0) return false;
+	fprintf(nfs, "2\n");
+	fprintf(nfs, "%s\n", (TempPath + "hitasv1.txt").c_str());
+	fprintf(nfs, "%s\n", v2file.c_str());
+	fprintf(nfs, "%s\n", tabfile.c_str());
+	fprintf(nfs, "%s\n", (TempPath + NameSecFile).c_str());
+	fclose(nfs);
+
+	return true;
+}

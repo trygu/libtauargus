@@ -1702,6 +1702,17 @@ bool TauArgus::PrepareHITAS(long TableIndex, const char* NameParameterFile, cons
 
     fclose(fdParameter);
     fclose(fdFiles);
+
+    // Legacy contract (OptiSuppress.java): HiTaS cannot handle a
+    // single-dimension table, so the driver doubled the table with an
+    // artificial second dimension after PrepareHITAS and before AHiTaS.
+    if (m_tab[t].nDim == 1) {
+        if (!m_hitas.DoubleOneDimTable(NameFilesFile)) {
+            remove(NameParameterFile);
+            remove(NameFilesFile);
+            return false;
+        }
+    }
     return true;
 
 error:

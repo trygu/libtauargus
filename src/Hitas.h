@@ -32,6 +32,7 @@ public:
 	bool WriteCellFile(LPCTSTR FileName, CTable &tab, CVariable *var);
 	bool WriteFilesFile(FILE *fd, CTable& tab, CVariable *var);
 	bool WriteParameterFile(FILE *fd, CTable& tab);
+	bool DoubleOneDimTable(const char* NameFilesFile);
 	std::string TempPath;
 	CHitas();
 	virtual ~CHitas();
